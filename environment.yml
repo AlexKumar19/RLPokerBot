@@ -1,0 +1,13 @@
+name: rlpokerbot
+channels:
+  - conda-forge
+  - defaults
+dependencies:
+  - python=3.9
+  - numpy>=1.21.0
+  - matplotlib>=3.5.0
+  - pip
+  - pip:
+    - tqdm>=4.62.0
+    - flask>=2.0.0
+    - pytest>=6.2.0

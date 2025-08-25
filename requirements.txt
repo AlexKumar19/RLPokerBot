@@ -1,0 +1,12 @@
+# Core dependencies for Leduc Hold'em CFR Bot
+numpy>=1.21.0
+matplotlib>=3.5.0
+
+# For training visualization
+tqdm>=4.62.0
+
+# For web interface (Phase 3)
+flask>=2.0.0
+
+# Development and testing  
+pytest>=6.2.0
