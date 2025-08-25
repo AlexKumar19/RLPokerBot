@@ -7,6 +7,9 @@ from typing import Dict, List, Tuple
 import random
 from collections import defaultdict
 import numpy as np
+import pickle
+import os
+from datetime import datetime
 
 from game_state import GameState
 from information_set import Action
@@ -141,7 +144,7 @@ class CFRTrainer:
         Args:
             iterations: Number of training iterations
         """
-        print(f"Training CFR for {iterations} iterations...")
+        print(f"Training CFR for {iterations:,} iterations...")
         
         for i in range(iterations):
             # Create new game
@@ -158,11 +161,12 @@ class CFRTrainer:
             
             self.iterations += 1
             
-            # Print progress
-            if (i + 1) % 1000 == 0:
-                print(f"Completed {i + 1} iterations")
+            # Print progress with percentage
+            if (i + 1) % 5000 == 0:
+                progress = ((i + 1) / iterations) * 100
+                print(f"Progress: {i + 1:,}/{iterations:,} ({progress:.1f}%)")
         
-        print(f"Training complete! Total iterations: {self.iterations}")
+        print(f"Training complete! Total iterations: {self.iterations:,}")
     
     def get_strategy_for_play(self, info_set: str, valid_actions: List[Action]) -> Action:
         """Get action to take using average strategy (for actual play).
@@ -181,6 +185,69 @@ class CFRTrainer:
         probabilities = list(avg_strategy.values())
         
         return np.random.choice(actions, p=probabilities)
+    
+    def save_strategy(self, filename: str = None):
+        """Save the trained strategy to a file.
+        
+        Args:
+            filename: Optional filename. If None, generates timestamp-based name.
+        """
+        if filename is None:
+            timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+            filename = f"strategy_{timestamp}_{self.iterations}iter.pkl"
+        
+        # Create strategies directory if it doesn't exist
+        os.makedirs("strategies", exist_ok=True)
+        filepath = os.path.join("strategies", filename)
+        
+        # Prepare data to save
+        save_data = {
+            'regret_sum': dict(self.regret_sum),
+            'strategy_sum': dict(self.strategy_sum),
+            'iterations': self.iterations,
+            'timestamp': datetime.now().isoformat()
+        }
+        
+        # Convert defaultdict to regular dict for pickle
+        for info_set in save_data['regret_sum']:
+            save_data['regret_sum'][info_set] = dict(save_data['regret_sum'][info_set])
+        for info_set in save_data['strategy_sum']:
+            save_data['strategy_sum'][info_set] = dict(save_data['strategy_sum'][info_set])
+        
+        # Save to file
+        with open(filepath, 'wb') as f:
+            pickle.dump(save_data, f)
+        
+        print(f"Strategy saved to: {filepath}")
+        return filepath
+    
+    def load_strategy(self, filepath: str):
+        """Load a previously trained strategy.
+        
+        Args:
+            filepath: Path to the saved strategy file
+        """
+        with open(filepath, 'rb') as f:
+            save_data = pickle.load(f)
+        
+        # Restore data structures
+        self.regret_sum = defaultdict(lambda: defaultdict(float))
+        self.strategy_sum = defaultdict(lambda: defaultdict(float))
+        
+        for info_set, actions in save_data['regret_sum'].items():
+            for action_str, regret in actions.items():
+                action = Action(action_str)  # Convert string back to Action enum
+                self.regret_sum[info_set][action] = regret
+        
+        for info_set, actions in save_data['strategy_sum'].items():
+            for action_str, strategy in actions.items():
+                action = Action(action_str)
+                self.strategy_sum[info_set][action] = strategy
+        
+        self.iterations = save_data['iterations']
+        
+        print(f"Strategy loaded from: {filepath}")
+        print(f"Loaded {self.iterations} iterations of training")
     
     def print_strategy(self, max_info_sets: int = 20):
         """Print learned strategies for debugging."""
@@ -206,11 +273,26 @@ class CFRTrainer:
             count += 1
 
 
-# Test the CFR trainer
+# Train and save strategy
 if __name__ == "__main__":
-    # Create and train CFR
-    trainer = CFRTrainer()
-    trainer.train(iterations=1000)  # Small test
+    print("🎯 Training Leduc Hold'em CFR Bot")
+    print("=" * 50)
     
-    # Print some learned strategies
-    trainer.print_strategy(max_info_sets=10)
+    # Create trainer
+    trainer = CFRTrainer()
+    
+    # Train for a substantial number of iterations
+    iterations = 100000
+    print(f"Training for {iterations:,} iterations...")
+    trainer.train(iterations=iterations)
+    
+    # Save the trained strategy
+    filepath = trainer.save_strategy()
+    
+    # Print some key strategies
+    print("\n🧠 Key Learned Strategies:")
+    trainer.print_strategy(max_info_sets=15)
+    
+    print(f"\n✅ Training complete!")
+    print(f"📁 Strategy saved to: {filepath}")
+    print(f"🔢 Total iterations: {trainer.iterations:,}")

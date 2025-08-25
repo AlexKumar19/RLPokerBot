@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Leduc Hold'em vs AI</title>
+    <style>
+        body {
+            font-family: 'Courier New', monospace;
+            background: white;
+            color: black;
+            margin: 0;
+            padding: 20px;
+            min-height: 100vh;
+        }
+        
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            border: 2px solid black;
+            padding: 30px;
+        }
+        
+        h1 {
+            text-align: center;
+            margin-bottom: 30px;
+            border-bottom: 2px solid black;
+            padding-bottom: 10px;
+        }
+        
+        .game-area {
+            display: grid;
+            grid-template-columns: 1fr 2fr 1fr;
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        
+        .player-area {
+            border: 1px solid black;
+            padding: 20px;
+            text-align: center;
+        }
+        
+        .center-area {
+            border: 2px solid black;
+            padding: 30px;
+            text-align: center;
+            background: #f5f5f5;
+        }
+        
+        .card {
+            background: white;
+            color: black;
+            border: 2px solid black;
+            padding: 15px 20px;
+            display: inline-block;
+            margin: 5px;
+            font-size: 24px;
+            font-weight: bold;
+            min-width: 50px;
+        }
+        
+        .hidden-card {
+            background: black;
+            color: white;
+        }
+        
+        .pot {
+            font-size: 28px;
+            font-weight: bold;
+            margin: 20px 0;
+            border: 1px solid black;
+            padding: 10px;
+            background: white;
+        }
+        
+        .round {
+            font-size: 18px;
+            margin-bottom: 15px;
+            font-weight: bold;
+        }
+        
+        .actions {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            flex-wrap: wrap;
+            margin-top: 20px;
+        }
+        
+        .action-btn {
+            background: white;
+            color: black;
+            border: 2px solid black;
+            padding: 15px 25px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: bold;
+            font-family: 'Courier New', monospace;
+        }
+        
+        .action-btn:hover {
+            background: black;
+            color: white;
+        }
+        
+        .action-btn:disabled {
+            background: #ccc;
+            color: #666;
+            cursor: not-allowed;
+            border-color: #666;
+        }
+        
+        .action-btn:disabled:hover {
+            background: #ccc;
+            color: #666;
+        }
+        
+        .new-game-btn {
+            background: black;
+            color: white;
+            font-size: 18px;
+            padding: 15px 30px;
+            border: 2px solid black;
+            cursor: pointer;
+            font-weight: bold;
+            font-family: 'Courier New', monospace;
+            display: block;
+            margin: 20px auto;
+        }
+        
+        .new-game-btn:hover {
+            background: white;
+            color: black;
+        }
+        
+        .message {
+            border: 1px solid black;
+            padding: 15px;
+            margin: 20px 0;
+            text-align: center;
+            font-size: 16px;
+            background: #f9f9f9;
+        }
+        
+        .betting-history {
+            border: 1px solid black;
+            padding: 10px;
+            margin-top: 15px;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            background: white;
+        }
+        
+        .status {
+            text-align: center;
+            margin: 20px 0;
+            font-size: 18px;
+            font-weight: bold;
+            border: 1px solid black;
+            padding: 10px;
+            background: #f5f5f5;
+        }
+        
+        .ai-info {
+            border: 1px solid black;
+            padding: 10px;
+            margin-bottom: 20px;
+            text-align: center;
+            font-size: 14px;
+            background: #f0f0f0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>LEDUC HOLD'EM vs AI</h1>
+        
+        <div id="ai-info" class="ai-info">
+            Loading AI information...
+        </div>
+        
+        <button class="new-game-btn" onclick="startNewGame()">START NEW GAME</button>
+        
+        <div id="game-container" style="display: none;">
+            <div class="game-area">
+                <!-- AI Player -->
+                <div class="player-area">
+                    <h3>AI PLAYER</h3>
+                    <div id="ai-card-area">
+                        <div class="card hidden-card">HIDDEN</div>
+                    </div>
+                    <div id="ai-status"></div>
+                </div>
+                
+                <!-- Center Area -->
+                <div class="center-area">
+                    <div id="round-info" class="round">Round 1</div>
+                    <div id="pot-info" class="pot">Pot: $0</div>
+                    <div id="public-card-area">
+                        <strong>Public Card:</strong>
+                        <div id="public-card">None</div>
+                    </div>
+                    <div id="betting-history" class="betting-history">
+                        Betting: <span id="betting-sequence">-</span>
+                    </div>
+                </div>
+                
+                <!-- Human Player -->
+                <div class="player-area">
+                    <h3>YOU</h3>
+                    <div id="human-card-area">
+                        <div class="card">?</div>
+                    </div>
+                    <div id="human-status"></div>
+                </div>
+            </div>
+            
+            <div id="status" class="status"></div>
+            
+            <div id="actions-area" class="actions">
+                <!-- Action buttons will be inserted here -->
+            </div>
+            
+            <div id="message" class="message" style="display: none;"></div>
+        </div>
+    </div>
+
+    <script>
+        let gameState = null;
+        
+        // Load AI info on page load
+        window.onload = function() {
+            loadAIInfo();
+        };
+        
+        function loadAIInfo() {
+            fetch('/ai_info')
+                .then(response => response.json())
+                .then(data => {
+                    const aiInfoDiv = document.getElementById('ai-info');
+                    if (data.loaded) {
+                        aiInfoDiv.innerHTML = `
+                            AI LOADED: ${data.iterations.toLocaleString()} training iterations, 
+                            ${data.info_sets_learned} strategies learned
+                        `;
+                    } else {
+                        aiInfoDiv.innerHTML = `NO TRAINED AI FOUND - AI will play randomly`;
+                    }
+                });
+        }
+        
+        function startNewGame() {
+            fetch('/new_game', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'}
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    gameState = data.game_state;
+                    updateGameDisplay();
+                    document.getElementById('game-container').style.display = 'block';
+                    if (data.message) {
+                        showMessage(data.message);
+                    }
+                } else {
+                    alert('Error starting game: ' + data.message);
+                }
+            });
+        }
+        
+        function makeAction(action) {
+            // Disable buttons during action
+            const buttons = document.querySelectorAll('.action-btn');
+            buttons.forEach(btn => btn.disabled = true);
+            
+            fetch('/make_action', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({action: action})
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    gameState = data.game_state;
+                    updateGameDisplay();
+                    
+                    if (data.game_over) {
+                        showMessage(data.message);
+                        document.getElementById('actions-area').innerHTML = '';
+                    }
+                } else {
+                    alert('Error: ' + data.message);
+                    // Re-enable buttons on error
+                    buttons.forEach(btn => btn.disabled = false);
+                }
+            })
+            .catch(error => {
+                console.error('Error making action:', error);
+                alert('Network error occurred');
+                // Re-enable buttons on error
+                buttons.forEach(btn => btn.disabled = false);
+            });
+        }
+        
+        function updateGameDisplay() {
+            // Update round and pot
+            document.getElementById('round-info').textContent = `Round ${gameState.round}`;
+            document.getElementById('pot-info').textContent = `Pot: $${gameState.pot}`;
+            
+            // Update human card
+            if (gameState.human_card) {
+                document.getElementById('human-card-area').innerHTML = 
+                    `<div class="card">${gameState.human_card}</div>`;
+            }
+            
+            // Update AI card (show if game over)
+            if (gameState.is_terminal && gameState.ai_card !== "Hidden") {
+                document.getElementById('ai-card-area').innerHTML = 
+                    `<div class="card">${gameState.ai_card}</div>`;
+            } else {
+                document.getElementById('ai-card-area').innerHTML = 
+                    `<div class="card hidden-card">HIDDEN</div>`;
+            }
+            
+            // Update public card
+            if (gameState.public_card) {
+                document.getElementById('public-card').innerHTML = 
+                    `<div class="card">${gameState.public_card}</div>`;
+            } else {
+                document.getElementById('public-card').textContent = 'None';
+            }
+            
+            // Update betting history
+            const bettingSeq = gameState.betting_history.length > 0 ? 
+                gameState.betting_history.join('') : '-';
+            document.getElementById('betting-sequence').textContent = bettingSeq;
+            
+            // Update status
+            const statusDiv = document.getElementById('status');
+            if (gameState.is_terminal) {
+                const payoff = gameState.human_payoff;
+                statusDiv.innerHTML = payoff > 0 ? 
+                    `YOU WON $${payoff}` : 
+                    `YOU LOST $${Math.abs(payoff)}`;
+            } else if (gameState.human_to_act) {
+                statusDiv.textContent = 'YOUR TURN';
+            } else {
+                statusDiv.textContent = 'AI THINKING...';
+            }
+            
+            // Update action buttons
+            updateActionButtons();
+        }
+        
+        function updateActionButtons() {
+            const actionsDiv = document.getElementById('actions-area');
+            
+            if (!gameState.human_to_act || gameState.is_terminal) {
+                actionsDiv.innerHTML = '';
+                return;
+            }
+            
+            const buttons = gameState.valid_actions.map(action => {
+                const buttonText = {
+                    'f': 'FOLD',
+                    'c': 'CALL', 
+                    'b': 'BET',
+                    'r': 'RAISE'
+                }[action] || action;
+                
+                return `<button class="action-btn" onclick="makeAction('${action}')">${buttonText}</button>`;
+            }).join('');
+            
+            actionsDiv.innerHTML = buttons;
+        }
+        
+        function showMessage(message) {
+            const messageDiv = document.getElementById('message');
+            messageDiv.textContent = message;
+            messageDiv.style.display = 'block';
+            
+            // Hide after 3 seconds
+            setTimeout(() => {
+                messageDiv.style.display = 'none';
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
